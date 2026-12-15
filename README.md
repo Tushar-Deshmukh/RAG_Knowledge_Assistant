@@ -4,9 +4,19 @@ A PDF-based knowledge assistant being built from scratch through guided implemen
 
 ## Project status
 
-Development milestones 1 (fundamentals and architecture) and 2 (repository and project foundation) are complete. The backend has health/404 responses, validated port configuration, safe error handling, structured logging, and 15 tests. The React/Vite frontend renders a minimal Tailwind CSS v4 page. Both workspaces use strict TypeScript; root formatting and linting cover the new source. PDF ingestion and RAG are not implemented yet.
+Development milestones 1 (fundamentals and architecture) and 2 (repository and project foundation) are complete. Milestone 3 is active: the backend implements limited multipart uploads, page-aware PDF extraction, Mongoose metadata/status orchestration, validated database configuration, and connection-before-listen startup. Successful uploads return a document ID, processing status, page count, and extracted pages. The backend has 164 passing offline tests plus three separately invoked live Atlas integration tests. The live checks verify upload metadata, failed status, and preliminary rejection without a record; the offline endpoint tests retain real PDF extraction while mocking repository writes. The React/Vite frontend still renders a minimal Tailwind CSS v4 page. Content retention, database lifecycle handling, and the upload UI remain; chunking, embeddings, retrieval, and generation are later milestones.
 
 Previous application code has been removed after a verified external backup. It will not be reused or consulted as reference. Git history is preserved.
+
+## Live persistence checks
+
+Configure the private `server/.env` with `MONGODB_URI` and `MONGODB_DB_NAME`, then run:
+
+```powershell
+npm run test:integration --workspace=@rag/server
+```
+
+This explicit command requires a reachable MongoDB instance and read/write/delete permissions in a separate database named `<MONGODB_DB_NAME>_integration`. It uploads synthetic PDFs through the real application and verifies stored metadata. Cleanup deletes only the UUID-tagged records created by that run; it does not drop databases or collections. Connection strings are not printed. Ordinary `npm run test --workspace=@rag/server` remains offline and does not run these integration tests.
 
 ## Repository contents
 

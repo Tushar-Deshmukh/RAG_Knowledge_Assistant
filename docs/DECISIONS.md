@@ -52,6 +52,16 @@ Top-k results do not guarantee supporting evidence. Return an explicit insuffici
 
 ## Open proposals and choices
 
+### PDF extraction adapter (2026-12-02)
+
+Use Mozilla PDF.js directly (`pdfjs-dist` 6.5.438, legacy entry) for page-aware extraction on Node 24. Copy incoming bytes into a Uint8Array because the parser may take ownership of its input. Enforce the current 100-page policy before reading text; preserve all physical page numbers, including blank entries, and reject the document only if no page has non-whitespace text. Destroy the loading task in `finally`. Text assembly currently preserves reported line breaks with basic spacing; complex reading order and tables are not reconstructed.
+
+PDF.js ships shared browser/Node type declarations. Full declaration checking failed under the server's original ES2023-only libraries because PDF.js references DOM types. Add DOM/DOM.Iterable declarations to the server tsconfig rather than disabling library checking or adding unsafe type shims. This broadens compile-time ambient types; it does not provide browser APIs in Node. Avoid using browser globals in server code. The browser and Vite-config TypeScript configurations remain separate for their own runtime/module requirements.
+
+The extractor is mounted at POST `/api/documents` through real Multer upload handling, preliminary validation, and the document service. Known PDF.js invalid/password errors map to INVALID_PDF; unexpected failures propagate unchanged. Upload work is limited to two concurrent requests per Node process, with admission before Multer and release after the awaited upload/controller work settles. This initial limit is a conservative setting, not a measured memory guarantee. Tests verify recovery after upload disconnection and retention of a slot while work continues after disconnection.
+
+The HTTP server factory sets a 30-second request reception timeout, a 10-second headers timeout, and a one-second timeout-check interval. Node handles overdue reception with HTTP 408 and connection closure; this transport response does not use the application's JSON error envelope. These limits apply server-wide and cover HTTP reception, not PDF extraction after the body arrives. Timeout enforcement is periodic rather than an exact millisecond deadline. Real-network tests shorten reception limits to verify stalled-upload timeouts and subsequent capacity recovery. A processing deadline, persistence, and upload UI remain to implement.
+
 Foundation choices now implemented: npm workspaces; TypeScript 6.0.3 in the 6.0 patch line to satisfy typescript-eslint support; separate backend build/test-check configurations; separate browser and Node-side client typechecking; Vite build gated by TypeScript checks; Tailwind CSS v4 through its Vite plugin; root Prettier and scoped ESLint rules. React 19/Vite 8 form the minimal frontend. Client/backend HTTP integration remains for a later feature; there is no frontend secret configuration.
 
 - Request-time ingestion was proposed for an initial implementation but has not been finalized; assess timeout implications versus background processing.
@@ -60,3 +70,15 @@ Foundation choices now implemented: npm workspaces; TypeScript 6.0.3 in the 6.0 
 - Design supporting-evidence checks and evaluation before claiming groundedness guarantees.
 - Handle image-only PDFs clearly; OCR requires a separate scope decision.
 - Introduce authentication/access isolation when user accounts are in scope, not as an unapproved expansion now.
+
+### Mongoose for persistence (2026-12-06)
+
+The learner selected Mongoose for document/chunk persistence, replacing the assistant's initial proposal to use the MongoDB driver directly. Use Mongoose models behind repositories, with Zod at HTTP/configuration boundaries. Mongoose uses the MongoDB driver internally; either approach is valid. Atlas vector search remains supported through aggregation. At selection time, the registry reports Mongoose 9.13.2 requiring Node >=20.19.0, compatible with the project's Node 24 runtime. Install Mongoose as a server runtime dependency; its TypeScript types are included. Database connection/model implementation is still pending.
+
+### Persist metadata during extraction (2026-12-06)
+
+After preliminary PDF validation, the upload service creates a processing document, extracts text, and saves pageCount using a processing-only update. Require an acknowledged write and matchedCount one; modifiedCount zero does not imply failure. Extraction or metadata-update errors trigger an attempt to mark the document failed. Preserve the original processing error if recording failure also fails and log only a safe fixed event plus document ID. Successful extraction alone does not mark a document ready. The HTTP response currently still contains extracted pages; durable text retention and subsequent chunking handoff remain open. Endpoint tests isolate repository writes while continuing to use the real extractor; they do not prove live database persistence.
+
+### Retain extracted pages separately (2026-12-07)
+
+Persist extracted pages in document_pages with documentId, physical pageNumber, and text, preserving empty pages and page numbering for later chunking. Declare a compound unique index on documentId and pageNumber so each document may have its own page N but not duplicate page N records. Mongoose validation alone does not enforce uniqueness; verify the built index in live integration checks when persistence is wired. Metadata remains in documents and readiness still requires embeddings in the next milestone. Page insertion and an extraction-completion marker after all pages are saved remain to implement. Bound retained text size and consider partial-write/retry behavior before claiming durable ingestion is complete.

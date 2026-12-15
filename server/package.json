@@ -4,6 +4,7 @@
   "type": "module",
   "devDependencies": {
     "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
     "@types/node": "^24.19.2",
     "@types/supertest": "^7.2.1",
     "supertest": "^7.3.2",
@@ -15,10 +16,14 @@
     "typecheck": "tsc --project tsconfig.json --noEmit",
     "start": "node --env-file-if-exists=.env dist/index.js",
     "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.mjs",
     "test:watch": "vitest"
   },
   "dependencies": {
     "express": "^5.3.0",
+    "mongoose": "^9.13.2",
+    "multer": "^2.5.0",
+    "pdfjs-dist": "^6.5.438",
     "pino": "^10.4.0",
     "zod": "^4.6.7"
   }
